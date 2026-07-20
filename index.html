@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get My Location - Fixed</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .emoji {
+            font-size: 40px;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 35px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 20px 0;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        #status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+        #coordinates {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            margin-top: 10px;
+        }
+        .map-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #764ba2;
+            text-decoration: none;
+            padding: 8px 20px;
+            border: 2px solid #764ba2;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+        .map-link:hover {
+            background: #764ba2;
+            color: white;
+        }
+        .instruction {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="emoji">📍</div>
+        <h1>My Location</h1>
+        <p style="color: #666;">Click below to get your current location</p>
+        
+        <button onclick="getLocation()" id="getLocationBtn">
+            📍 Get My Location
+        </button>
+        
+        <div id="status"></div>
+    </div>
+
+    <script>
+        let watchId = null;
+
+        // Check if geolocation is available
+        function checkGeolocationSupport() {
+            if (!navigator.geolocation) {
+                document.getElementById('status').innerHTML = 
+                    '<div class="instruction">❌ Geolocation is not supported by your browser</div>';
+                return false;
+            }
+            return true;
+        }
+
+        // Check permission status
+        async function checkPermission() {
+            if (navigator.permissions) {
+                try {
+                    const result = await navigator.permissions.query({ name: 'geolocation' });
+                    if (result.state === 'denied') {
+                        document.getElementById('status').innerHTML = 
+                            '<div class="instruction">⚠️ Location permission is blocked. ' +
+                            'Please go to your browser settings and allow location access.</div>';
+                        return false;
+                    }
+                    return true;
+                } catch (error) {
+                    console.log('Permission check error:', error);
+                }
+            }
+            return true;
+        }
+
+        async function getLocation() {
+            if (!checkGeolocationSupport()) return;
+            
+            const permissionOk = await checkPermission();
+            if (!permissionOk) return;
+
+            const statusDiv = document.getElementById('status');
+            const button = document.getElementById('getLocationBtn');
+            
+            statusDiv.innerHTML = '<div class="spinner"></div><p>Getting your location...</p>';
+            button.disabled = true;
+            button.style.opacity = '0.7';
+
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            };
+
+            // First try with high accuracy
+            navigator.geolocation.getCurrentPosition(
+                showPosition,
+                handleError,
+                options
+            );
+
+            // Also watch position for better accuracy
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+            }
+            
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    showPosition(position);
+                    navigator.geolocation.clearWatch(watchId);
+                },
+                handleError,
+                options
+            );
+        }
+
+        function showPosition(position) {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+            
+            const statusDiv = document.getElementById('status');
+            const button = document.getElementById('getLocationBtn');
+            
+            statusDiv.innerHTML = `
+                <div style="background: #d4edda; padding: 15px; border-radius: 10px;">
+                    <p style="color: #155724; font-weight: bold;">✅ Location Found!</p>
+                    <div id="coordinates">
+                        Latitude: ${lat.toFixed(6)}<br>
+                        Longitude: ${lon.toFixed(6)}
+                    </div>
+                    <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                        Accuracy: ±${accuracy.toFixed(1)} meters
+                    </p>
+                    <a href="https://www.google.com/maps?q=${lat},${lon}" 
+                       target="_blank" class="map-link">
+                        🗺️ View on Google Maps
+                    </a>
+                    <br>
+                    <small style="color: #666; margin-top: 10px; display: block;">
+                        📱 Last updated: ${new Date(position.timestamp).toLocaleTimeString()}
+                    </small>
+                </div>
+            `;
+            
+            button.disabled = false;
+            button.style.opacity = '1';
+        }
+
+        function handleError(error) {
+            const statusDiv = document.getElementById('status');
+            const button = document.getElementById('getLocationBtn');
+            let message = '';
+            
+            switch(error.code) {
+                case error.PERMISSION_DENIED:
+                    message = `
+                        <div class="instruction">
+                            ⚠️ <strong>Permission Denied</strong><br><br>
+                            <strong>To fix this:</strong><br>
+                            1. Go to your browser settings<br>
+                            2. Find "Site Settings" or "Permissions"<br>
+                            3. Allow Location access for this site<br>
+                            4. Reload this page and try again<br><br>
+                            <small>You may also need to allow location in your phone's main Settings app</small>
+                        </div>
+                    `;
+                    break;
+                    
+                case error.POSITION_UNAVAILABLE:
+                    message = `
+                        <div class="instruction">
+                            ❌ Location information is unavailable.<br>
+                            Please check if:<br>
+                            • Your device's GPS is turned on<br>
+                            • You have internet connection<br>
+                            • You're not in airplane mode
+                        </div>
+                    `;
+                    break;
+                    
+                case error.TIMEOUT:
+                    message = `
+                        <div class="instruction">
+                            ⏱️ Request timed out.<br>
+                            Try again or move to an area with better GPS signal.
+                        </div>
+                    `;
+                    break;
+                    
+                default:
+                    message = `
+                        <div class="instruction">
+                            ❌ An unknown error occurred.<br>
+                            Please try again.
+                        </div>
+                    `;
+            }
+            
+            statusDiv.innerHTML = message;
+            button.disabled = false;
+            button.style.opacity = '1';
+        }
+
+        // Check initial permission status
+        checkPermission();
+    </script>
+</body>
+</html>
